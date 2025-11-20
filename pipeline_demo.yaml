@@ -1,0 +1,63 @@
+default_model: anthropic/claude-sonnet-4-5-20250929
+
+datasets:
+  test_data_set:
+    type: file
+    path: test_data/test-input.json
+
+operations:
+  - name: extract_text
+    type: map
+    pdf_url_key: input_file
+    prompt: |
+      Extract all text content from the following PDF document. 
+      Preserve the structure and formatting as much as possible.
+    output:
+      schema:
+        extracted_text: "string"
+
+  - name: identify_complaint_and_symptoms
+    type: map
+    prompt: |
+      From the following medical record text, extract:
+      1. The primary medical complaint
+      2. All supporting symptoms related to this complaint
+
+      Return your response as a JSON object with the following structure:
+      {
+        "medical_complaint": "the primary complaint",
+        "supporting_symptoms": ["symptom1", "symptom2", ...]
+      }
+
+      Medical record text:
+      {{ extracted_text }}
+    output:
+      schema:
+        medical_complaint: "string"
+        supporting_symptoms: "list[string]"
+pipeline:
+  name: medical_complaint_extraction
+  description: Extracts text from a PDF using LLM and identifies medical complaint with supporting symptoms
+  
+  default_model: anthropic/claude-sonnet-4-5-20250929
+  api_config:
+    api_key: ${ANTHROPIC_API_KEY}
+    api_base_url: https://api.anthropic.com
+
+  steps:
+    - name: extract_text_step
+      input: test_data_set
+      operations:
+        - extract_text
+
+    - name: identify_complaint_and_symptoms_step
+      input: extract_text_step.extracted_text
+      operations:
+        - identify_complaint_and_symptoms
+      depends_on: extract_text_step
+
+  output:
+    type: file
+    path: output/medical_complaint_output.json
+    intermediate_dir: output/intermediate_results
+    
